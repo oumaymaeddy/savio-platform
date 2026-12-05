@@ -7,7 +7,7 @@ set -e  # stop at the first error
 # Category 2: folder name -> remote of its repo in the organization
 SHARED=(
   "savio-course-service:org-course"
-  # "savio-document-service:org-document"   # uncomment when it exists
+  "savio-document-service:org-document"
 )
 
 echo "→ Personal repo (everything)"
