@@ -1,0 +1,15 @@
+services:
+  document-db:
+    image: postgres:16-alpine
+    container_name: savio-document-db
+    environment:
+      POSTGRES_USER: document_svc
+      POSTGRES_PASSWORD: document_svc
+      POSTGRES_DB: document_db
+    ports:
+      - '5433:5432'
+    volumes:
+      - document-db-data:/var/lib/postgresql/data
+
+volumes:
+  document-db-data:
