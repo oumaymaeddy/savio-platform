@@ -1,94 +1,75 @@
 # Savio
 
-**Savio** is a study platform for students. A student creates a space for each course, uploads their course material (PDF notes, slides), and can then ask questions about it and get answers with links back to the source pages, or generate summaries to review faster.
+[![Course service CI](https://github.com/oumaymaeddy/savio-platform/actions/workflows/course-service.yml/badge.svg)](https://github.com/oumaymaeddy/savio-platform/actions/workflows/course-service.yml)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 
-It is designed for **francophone and bilingual students in Canada**, with French and English supported from the start.
+**Savio** is a study and collaboration platform for French-speaking and bilingual students. Students organize their courses, upload course material (PDF), and will be able to work together in real time: shared notes, document annotations and a shared whiteboard.
 
-> 🚧 **Status: in active development.** Savio is being built as a microservices platform, one service at a time. The course service is working today; the other services are being added in this repository.
+> 🚧 **Status: in active development.** Savio is built as microservices, one service at a time. The **course service** and the **document service** are working. The **real-time collaborative workspace** is the next milestone.
 
----
+## Services
 
-## Architecture
+| Service | Responsibility | Stack | Status |
+|---|---|---|---|
+| [Course service](./savio-course-service) | Courses: create, edit, archive, list | NestJS, PostgreSQL, Drizzle | ✅ Working (tests + CI) |
+| [Document service](./savio-document-service) | Upload course PDFs, type and size validation | NestJS, PostgreSQL, Drizzle | ✅ Working (upload) |
+| Collaboration service | Real-time shared notes, annotations, whiteboard; conflict-free merging and offline reconnection | NestJS, WebSockets | 🔜 Next |
+| Web app | Student interface | Next.js | 🔜 Planned |
+| Auth service | Sign-up, login, per-user data | NestJS | 🔜 Planned |
 
-Savio is split into small services. Each one owns its own data and one area of the app, and they talk to each other through REST (for things the user waits for) and events (for background work).
+Each service owns its own database and can be developed, tested and run independently.
 
-```mermaid
-flowchart LR
-    Web[Web app<br/>Next.js + Vuexy] --> GW[API Gateway]
-    GW --> Auth[Auth service<br/>NestJS]
-    GW --> Course[Course service<br/>NestJS]
-    GW --> Doc[Document service<br/>NestJS]
-    GW --> AI[AI service<br/>FastAPI]
-    Doc -- document.uploaded --> MQ[(RabbitMQ)]
-    MQ --> AI
-    Course --> PG[(PostgreSQL)]
-    Auth --> PG
-    Doc --> PG
-    AI --> PG
+## The next big challenge: real-time collaboration
+
+Several students editing the same notes at the same time must always end up with the **same content**, and **no edit may be lost**, even when someone disconnects and reconnects. The work is split into milestones:
+
+1. Shared notes with live updates between connected users
+2. Reliable merging of simultaneous edits
+3. Offline edits and reconnection without data loss
+4. Collaborative PDF annotations
+5. Shared whiteboard
+
+Success is measured by automated multi-client tests: simulated students make many concurrent edits with disconnections, and every client must converge to identical content with zero lost edits.
+
+## Getting started (course service)
+
+Requirements: Node.js 24+, PostgreSQL (locally or with Docker Compose).
+
+```bash
+git clone https://github.com/oumaymaeddy/savio-platform.git
+cd savio-platform/savio-course-service
+npm install
+cp .env.example .env
+docker compose up -d      # or point DATABASE_URL to a local PostgreSQL
+npm run db:migrate
+npm run start:dev
 ```
 
-| Service                                          | Responsibility                                           | Tech                            | Status                  |
-| ------------------------------------------------ | -------------------------------------------------------- | ------------------------------- | ----------------------- |
-| [`savio-course-service`](./savio-course-service) | Create, list, update and delete courses                  | NestJS, Drizzle ORM, PostgreSQL | ✅ In progress, working |
-| Auth service                                     | Sign-up, login, profiles, JWT                            | NestJS                          | 🔜 Planned              |
-| Document service                                 | File uploads, storage, processing status                 | NestJS, S3 / MinIO              | 🔜 Planned              |
-| AI service                                       | Text extraction, embeddings, Q&A with sources, summaries | Python, FastAPI, pgvector       | 🔜 Planned              |
-| API Gateway                                      | Single entry point, routing, JWT check, rate limiting    | —                               | 🔜 Planned              |
-| Web app                                          | Student dashboard and course pages                       | Next.js, TypeScript, Vuexy      | 🔜 Planned              |
-
-**Design principles**
-
-- Each service has its own database schema; no service reads another service's tables.
-- Long tasks (processing an uploaded PDF) run in the background through events, not inside a user request.
-- Every service runs in Docker, so the whole platform can start locally with Docker Compose.
-
----
+The course API runs on `http://localhost:3001`. Each service has its own README.
 
 ## Repository structure
 
 ```
 savio-platform/
-└── savio-course-service/   # Course management API (NestJS + PostgreSQL)
+├── .github/workflows/        # CI pipelines
+├── savio-course-service/     # Course service (NestJS + PostgreSQL)
+├── savio-document-service/   # Document service (NestJS + PostgreSQL)
+├── LICENSE
+└── README.md
 ```
-
-New services are added as sibling folders as they are built.
-
----
-
-## Getting started
-
-Each service has its own setup. To run the course service:
-
-```bash
-cd savio-course-service
-npm install
-docker compose up -d      # starts PostgreSQL
-npm run start:dev         # API on http://localhost:3001
-```
-
-### Course service API
-
-| Method   | Route          | Description                                                   |
-| -------- | -------------- | ------------------------------------------------------------- |
-| `GET`    | `/courses`     | List all courses (newest first)                               |
-| `GET`    | `/courses/:id` | Get one course                                                |
-| `POST`   | `/courses`     | Create a course (`name` required, `code` and `term` optional) |
-| `PATCH`  | `/courses/:id` | Update a course                                               |
-| `DELETE` | `/courses/:id` | Delete a course                                               |
-
-Input is validated (unknown fields are rejected), and missing courses return `404`.
-
----
 
 ## Roadmap
 
-- [x] Course API with validation
-- [x] PostgreSQL with Docker Compose and Drizzle migrations
-- [x] Full CRUD for courses
-- [ ] Auth service and per-user courses
-- [ ] Document upload service
-- [ ] AI service: questions with cited sources, summaries
-- [ ] Web app (Next.js + Vuexy)
-- [ ] API gateway and RabbitMQ events
-- [x] CI with GitHub Actions for each service
-- [ ] Beta with real students
+- [x] Course service: CRUD, validation, archive/restore, migrations
+- [x] Unit tests and CI (GitHub Actions)
+- [x] Document service: PDF upload with type and size validation
+- [ ] Document service: list, download, delete
+- [ ] Real-time collaborative notes (conflict-free merging, offline reconnection)
+- [ ] Collaborative PDF annotations
+- [ ] Shared whiteboard
+- [ ] Web app
+- [ ] Auth service
+
+## License
+
+[MIT](./LICENSE)
